@@ -143,7 +143,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   }, [requests, session]);
 
   const createSOSAction = useCallback(
-    async (body: { name: string; message: string; type: string }) => {
+    async (body: { name: string; message: string; type: string; location: string }) => {
       const res = await api.createSOS({
         ...body,
         reporterWallet: session?.wallet || '',

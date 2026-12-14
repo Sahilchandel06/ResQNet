@@ -110,7 +110,8 @@ const SOSFeed = () => {
   const [selectedRequest, setSelectedRequest] = useState<SOSRequest | null>(null);
   const [filter, setFilter] = useState<string>('All');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState({ name: session?.name || '', message: '', type: 'Medical' });
+  const [createForm, setCreateForm] = useState({ name: session?.name || '', message: '', type: 'Medical', location: '' });
+  const [creatingSOS, setCreatingSOS] = useState(false);
   const [msg, setMsg] = useState('');
 
   /* Per-request drafts */
@@ -151,13 +152,16 @@ const SOSFeed = () => {
   /* ── Handlers ── */
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCreatingSOS(true);
     try {
       const result = await createSOS(createForm);
       setMsg(result);
-      setCreateForm({ name: session?.name || '', message: '', type: 'Medical' });
+      setCreateForm({ name: session?.name || '', message: '', type: 'Medical', location: '' });
       setShowCreateModal(false);
     } catch (err: any) {
       setMsg(err?.response?.data?.message || 'Failed to create SOS.');
+    } finally {
+      setCreatingSOS(false);
     }
   };
 
@@ -587,6 +591,17 @@ const SOSFeed = () => {
                       </select>
                     </div>
                     <div>
+                      <label className="block text-[10px] font-mono text-text-tertiary uppercase tracking-widest mb-1.5">Location or nearest landmark</label>
+                      <input
+                        type="text"
+                        value={createForm.location}
+                        onChange={(e) => setCreateForm((c) => ({ ...c, location: e.target.value }))}
+                        required
+                        placeholder="e.g. Alkapuri Circle, Vadodara"
+                        className="w-full bg-bg-elevated border border-white/5 rounded-sm px-4 py-2.5 text-sm focus:outline-none focus:border-brand-primary/50"
+                      />
+                    </div>
+                    <div>
                       <label className="block text-[10px] font-mono text-text-tertiary uppercase tracking-widest mb-1.5">Description</label>
                       <textarea
                         value={createForm.message}
@@ -596,9 +611,9 @@ const SOSFeed = () => {
                         className="w-full bg-bg-elevated border border-white/5 rounded-sm px-4 py-2.5 text-sm min-h-[100px] resize-none focus:outline-none focus:border-brand-primary/50"
                       />
                     </div>
-                    <button type="submit" className="w-full btn-tactical btn-primary justify-center py-3">
+                    <button type="submit" disabled={creatingSOS} className="w-full btn-tactical btn-primary justify-center py-3 disabled:opacity-60">
                       <Send className="w-4 h-4" />
-                      <span>Send SOS</span>
+                      <span>{creatingSOS ? 'Sending SOS…' : 'Send SOS'}</span>
                     </button>
                   </form>
                 </div>

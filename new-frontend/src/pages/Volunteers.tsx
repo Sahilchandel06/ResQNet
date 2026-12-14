@@ -71,7 +71,12 @@ const Volunteers = () => {
       await loadVolunteers(); // Refresh the list
       alert('Volunteer registered successfully!');
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message || 'Failed to register volunteer');
+      setError(
+        err.response?.data?.error ||
+          err.response?.data?.message ||
+          err.message ||
+          'Failed to register volunteer',
+      );
     } finally {
       setLoading(false);
     }

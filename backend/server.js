@@ -28,9 +28,19 @@ app.use(
 )
 app.use(express.json())
 
-app.use('/api/sos', sosRoutes)
-app.get('/api/sos', listSOSRequests)
-app.use('/api/volunteers', volunteerRoutes)
+const requireDatabase = (_req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      message: 'MongoDB is unavailable. Check the backend MONGO_URI and database connection.',
+    })
+  }
+
+  return next()
+}
+
+app.use('/api/sos', requireDatabase, sosRoutes)
+app.get('/api/sos', requireDatabase, listSOSRequests)
+app.use('/api/volunteers', requireDatabase, volunteerRoutes)
 
 app.get('/api/health', (_req, res) => {
   const connectionState = mongoose.connection.readyState

@@ -23,6 +23,7 @@ export const createSOS = (body: {
     name: string;
     message: string;
     type: string;
+    location: string;
     reporterWallet?: string;
 }) => http.post<{ message: string; sos: SOSRequest }>('/api/sos', body).then((r) => r.data);
 

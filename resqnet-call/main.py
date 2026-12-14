@@ -114,7 +114,9 @@ async def process_completed_call(
         print(f"  -> ML Confidence: {analysis.get('confidence')}")
         print("==========================================\n")
 
-        raw_message = full_transcript.strip() or emergency.strip()
+        raw_message = "\n".join(
+            part for part in (emergency.strip(), full_transcript.strip()) if part
+        )
         raw_location = location.strip()
 
         try:

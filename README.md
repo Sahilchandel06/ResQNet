@@ -119,104 +119,107 @@ GlyphCoders/
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Complete Local Running Guide
 
-### Prerequisites
-- Node.js (v18+)
-- Python (v3.10+)
-- MongoDB Atlas (or local instance)
-- Twilio Account (for voice calls)
-- Google Gemini API Key
-- MetaMask Wallet with Sepolia Test ETH
+This guide uses Windows PowerShell. Commands assume your current directory is the `GlyphCoders` project root (the folder containing this README and root `package.json`). For macOS/Linux, replace PowerShell activation with `source .venv/bin/activate`.
 
-### Step 1: Installation
-Clone the repository and install dependencies across all services:
+### Requirements
+- Node.js 18 or newer and npm
+- Python 3.10 or newer (needed only for the voice/AI service)
+- MongoDB Atlas connection string or local MongoDB (needed for SOS and volunteer APIs)
+- Optional: Twilio account and phone number, Gemini API key, ngrok, Sepolia RPC endpoint and funded test wallet
 
-```bash
-git clone https://github.com/yourusername/GlyphCoders.git
-cd GlyphCoders
+Check installations:
+```powershell
+node --version
+npm --version
+py --version
+```
 
-# Install Root (Hardhat) dependencies
+### 1. Install Node dependencies
+From the project root:
+```powershell
 npm install
+npm --prefix backend install
+npm --prefix new-frontend install
+```
 
-# Install Backend dependencies
-cd backend && npm install
+### 2. Configure environment
+Copy the templates, then edit the resulting files with your own values. Do not commit `.env` files or share private keys.
+```powershell
+Copy-Item .env.example .env
+Copy-Item backend/.env.example backend/.env
+Copy-Item new-frontend/.env.example new-frontend/.env
+Copy-Item resqnet-call/.env.example resqnet-call/.env
+```
 
-# Install Frontend dependencies
-cd ../new-frontend && npm install
+Minimum backend setup: set `MONGO_URI` in `backend/.env` to a working MongoDB connection string. `PORT=5000` and `CLIENT_URL=http://localhost:3000` are the local defaults (set them explicitly if desired). Without MongoDB the server can start and `/api/health` responds, but SOS and volunteer routes return 503.
 
-# Install Python requirements for Call/AI Service
-cd ../resqnet-call
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+The frontend `.env` should contain `VITE_API_URL=http://localhost:5000`. The root `.env` is only needed for Hardhat deployment/verification: set `RPC_URL`, `PRIVATE_KEY` (test wallet only), and optionally `ETHERSCAN_API_KEY`. Blockchain integration in the backend additionally needs `RPC_URL`, `PRIVATE_KEY`, and `CONTRACT_ADDRESS` in `backend/.env`. Twilio SMS requires `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and either `TWILIO_FROM_NUMBER` or `TWILIO_MESSAGING_SERVICE_SID` in `backend/.env`.
+
+The voice/AI service is optional. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `GEMINI_API_KEY` and, if needed, `BACKEND_URL` in `resqnet-call/.env`. Install it on Windows:
+```powershell
+Set-Location resqnet-call
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+Set-Location ..
+```
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process Bypass` in that terminal and activate again. Whisper also requires ffmpeg installed and available on `PATH`.
+
+### 3. Start the application
+Open three PowerShell terminals at the project root. Start each service:
+
+Terminal 1, backend API:
+```powershell
+npm run backend
 ```
 
-### Step 2: Environment Variables
-Create `.env` files in the respective directories based on the `.env.example` templates provided.
+Terminal 2, web app:
+```powershell
+npm run frontend
+```
+Vite serves the app at `http://localhost:3000`.
 
-**Root `.env` (Hardhat)**
-```env
-RPC_URL=your_alchemy_or_infura_sepolia_rpc_url
-PRIVATE_KEY=your_metamask_private_key
-ETHERSCAN_API_KEY=api_key_for_contract_verification
+Terminal 3, optional voice/AI API (activate its venv first):
+```powershell
+Set-Location resqnet-call
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
+```
+Open `http://localhost:8000/docs` for its API page. For live Twilio calls, expose port 8000 with ngrok (`ngrok http 8000`) and set the Twilio incoming voice webhook to `https://YOUR-NGROK-DOMAIN/twilio/incoming` using POST. Keep the service and ngrok process running.
+
+### 4. Check services
+```powershell
+Invoke-RestMethod http://localhost:5000/api/health
+Invoke-RestMethod http://localhost:5000/
+Invoke-RestMethod http://localhost:8000/health
+```
+The voice health endpoint only applies when that optional service is running. Open `http://localhost:3000` to use the frontend.
+
+### Smart contracts (optional)
+From project root, compile contracts:
+```powershell
+npm run contracts:compile
+```
+Deploy to Sepolia only after root `.env` has valid `RPC_URL` and a test wallet `PRIVATE_KEY` with Sepolia ETH:
+```powershell
+npm run contracts:deploy
+```
+Copy the deployed address into `CONTRACT_ADDRESS` in `backend/.env`, then restart the backend. Verification (requires Etherscan key and deployed address/config supported by `scripts/verify.js`):
+```powershell
+npm run contracts:verify
 ```
 
-**`backend/.env`**
-```env
-PORT=5000
-MONGO_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/resqnet
-CLIENT_URL=http://localhost:5173
-RPC_URL=your_sepolia_rpc_url
-PRIVATE_KEY=your_metamask_private_key
-CONTRACT_ADDRESS=address_of_deployed_contract
-TWILIO_FROM_NUMBER=+1234567890
-TWILIO_MESSAGING_SERVICE_SID=optional_sms_sid
+### Useful commands
+```powershell
+npm run build                 # build frontend
+npm --prefix new-frontend run lint  # TypeScript check
+npm --prefix backend start    # backend without nodemon
 ```
 
-**`new-frontend/.env`**
-```env
-VITE_API_URL=http://localhost:5000
-GEMINI_API_KEY=your_gemini_api_key
-APP_URL=http://localhost:5173
-```
-
-**`resqnet-call/.env`**
-```env
-GEMINI_API_KEY=your_gemini_api_key
-# Settings for Twilio and FastAPI webhooks
-```
-
-### Step 3: Running Locally
-
-You'll need separate terminal windows to run the full stack:
-
-**1. Start the Backend:**
-```bash
-cd backend
-npm run dev
-```
-
-**2. Start the Frontend:**
-```bash
-cd new-frontend
-npm run dev
-```
-
-**3. Start the Voice/AI Handler:**
-```bash
-cd resqnet-call
-uvicorn main:app --reload --port 8000
-# Note: You will need ngrok to expose port 8000 if you want to test live Twilio calls.
-```
-
-### Step 4: Deploying Smart Contracts
-If you wish to deploy your own instance of the ResQNetProtocol:
-```bash
-# From the root directory
-npx hardhat run scripts/deploy.js --network sepolia
-```
-*Copy the resulting contract address into your `backend/.env`.*
+To stop a service, press `Ctrl+C` in its terminal. If a port is occupied, close the existing process using it or change the service port and matching frontend/API configuration.
 
 ---
 
